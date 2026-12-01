@@ -91,6 +91,14 @@ window.AniVault = window.AniVault || {};
         const hint = supabase ? supabase.getAuthUserProfile() : null;
         this.loadForNamespace(authUser.id, hint);
         await this.syncWithSupabaseBackground();
+        if (supabase) {
+          const cloudProfile = await supabase.fetchUserProfile();
+          if (cloudProfile) {
+            if (cloudProfile.username) this.user.username = cloudProfile.username;
+            if (cloudProfile.avatarUrl) this.user.avatarUrl = cloudProfile.avatarUrl;
+            this.saveLocal();
+          }
+        }
       } else {
         this.loadForNamespace('guest');
       }
@@ -423,14 +431,43 @@ window.AniVault = window.AniVault || {};
       };
     }
 
+    getRankInfo() {
+      const seed = window.AniVault.seedData || {};
+      if (typeof seed.getRankProgress === 'function') {
+        return seed.getRankProgress(this.animes.length);
+      }
+      return {
+        current: { minAnimes: 0, level: 1, title: 'Visitante del Portal' },
+        next: null,
+        count: this.animes.length,
+        remaining: 0,
+        progressPercent: 100,
+        totalRanks: 1,
+        formattedLabel: 'Nivel 1 · Visitante del Portal'
+      };
+    }
+
     getUser() {
-      return this.user;
+      const rankInfo = this.getRankInfo();
+      return {
+        ...this.user,
+        levelTitle: rankInfo.formattedLabel
+      };
     }
 
     updateUser(patch) {
-      this.user = { ...this.user, ...patch };
+      // El rango/título otaku se calcula automáticamente y nunca se sobreescribe manualmente
+      const safePatch = { ...(patch || {}) };
+      delete safePatch.levelTitle;
+      const rankInfo = this.getRankInfo();
+      this.user = { ...this.user, ...safePatch, levelTitle: rankInfo.formattedLabel };
       this.saveLocal();
-      return this.user;
+
+      const supabase = window.AniVault.supabaseService;
+      if (supabase && supabase.isAuthenticated()) {
+        supabase.upsertUserProfile(this.user);
+      }
+      return this.getUser();
     }
 
     async clearAll() {

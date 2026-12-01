@@ -11,6 +11,7 @@ window.AniVault.views = window.AniVault.views || {};
       const store = window.AniVault.store;
       const supabase = window.AniVault.supabaseService;
       const user = store.getUser();
+      const rankInfo = store.getRankInfo();
       const isAuthenticated = supabase && supabase.isAuthenticated();
       const authProfile = isAuthenticated ? supabase.getAuthUserProfile() : null;
       const lastSync = (supabase && supabase.getLastSync()) || user.lastSync;
@@ -37,12 +38,13 @@ window.AniVault.views = window.AniVault.views || {};
                     `}
                   </div>
                 </div>
-                <button id="btn-edit-avatar" aria-label="Cambiar foto de perfil" class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-lg active:scale-90 transition-transform">
+                <button id="btn-edit-avatar" title="Elegir foto desde tu dispositivo" aria-label="Cambiar foto de perfil" class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-lg active:scale-90 transition-transform">
                   <span class="material-symbols-outlined text-[17px]">photo_camera</span>
                 </button>
+                <input type="file" id="profile-avatar-file-input" accept="image/*" class="hidden"/>
               </div>
 
-              <!-- Username & Title -->
+              <!-- Username & Automatic Rank/Title -->
               <div class="flex items-center justify-center gap-1.5 mb-1">
                 <h2 class="font-display font-extrabold text-xl text-on-surface tracking-tight" id="profile-username-display">${user.username}</h2>
                 <button id="btn-edit-username" title="Editar nombre" class="text-on-surface-variant hover:text-primary p-0.5">
@@ -50,9 +52,20 @@ window.AniVault.views = window.AniVault.views || {};
                 </button>
               </div>
 
-              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-highest/80 text-primary text-xs font-semibold mb-3 border border-white/5">
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-highest/80 text-primary text-xs font-semibold border border-white/5" title="Tu rango sube automáticamente según los animes guardados">
                 <span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">workspace_premium</span>
-                <span id="profile-level-display">${user.levelTitle}</span>
+                <span id="profile-level-display">${rankInfo.formattedLabel}</span>
+              </div>
+
+              <!-- Rank Progress Strip -->
+              <div class="w-full max-w-xs mt-2 mb-3 flex flex-col gap-1">
+                <div class="flex items-center justify-between text-[10px] font-mono text-on-surface-variant">
+                  <span>${rankInfo.count} ${rankInfo.count === 1 ? 'anime' : 'animes'}</span>
+                  <span>${rankInfo.next ? `Faltan ${rankInfo.remaining} para Nivel ${rankInfo.next.level}` : `¡Rango máximo (${rankInfo.totalRanks}/${rankInfo.totalRanks})!`}</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+                  <div class="h-full rounded-full bg-gradient-to-r from-primary to-secondary transition-all duration-300" style="width: ${rankInfo.progressPercent}%"></div>
+                </div>
               </div>
 
               <!-- Cloud Status Indicator -->
@@ -222,46 +235,66 @@ window.AniVault.views = window.AniVault.views || {};
       const store = window.AniVault.store;
       const supabase = window.AniVault.supabaseService;
 
-      // Editar Avatar
+      // Editar Avatar (abre directamente el explorador de archivos en PC / galería en móvil)
       const editAvatarBtn = container.querySelector('#btn-edit-avatar');
-      if (editAvatarBtn) {
-        editAvatarBtn.onclick = () => {
-          window.AniVault.ui.showModal({
-            title: 'Cambiar Foto de Perfil',
-            inputs: [
-              { id: 'modal-avatar-url', label: 'URL de tu nueva foto de avatar', placeholder: 'https://...', value: store.getUser().avatarUrl }
-            ],
-            confirmText: 'Actualizar Foto',
-            onConfirm: (data) => {
-              const url = (data['modal-avatar-url'] || '').trim();
-              if (url) {
-                store.updateUser({ avatarUrl: url });
-                this.render(container);
-                window.AniVault.ui.showToast('Foto de perfil actualizada', 'success');
+      const avatarFileInput = container.querySelector('#profile-avatar-file-input');
+      if (editAvatarBtn && avatarFileInput) {
+        editAvatarBtn.onclick = () => avatarFileInput.click();
+
+        avatarFileInput.onchange = (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            const rawDataUrl = event.target.result;
+            const img = new Image();
+            img.onload = () => {
+              try {
+                const maxSize = 256;
+                const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+                const w = Math.max(1, Math.round(img.width * scale));
+                const h = Math.max(1, Math.round(img.height * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                const compressedUrl = canvas.toDataURL('image/jpeg', 0.85);
+                store.updateUser({ avatarUrl: compressedUrl });
+              } catch (_err) {
+                store.updateUser({ avatarUrl: rawDataUrl });
               }
-            }
-          });
+              this.render(container);
+              window.AniVault.ui.showToast('Foto de perfil actualizada ✨', 'success');
+            };
+            img.onerror = () => {
+              store.updateUser({ avatarUrl: rawDataUrl });
+              this.render(container);
+              window.AniVault.ui.showToast('Foto de perfil actualizada ✨', 'success');
+            };
+            img.src = rawDataUrl;
+          };
+          reader.readAsDataURL(file);
         };
       }
 
-      // Editar Nombre
+      // Editar Nombre (solo nombre; el rango/título otaku es automático y no editable)
       const editUsernameBtn = container.querySelector('#btn-edit-username');
       if (editUsernameBtn) {
         editUsernameBtn.onclick = () => {
           window.AniVault.ui.showModal({
-            title: 'Editar Perfil de Coleccionista',
+            title: 'Editar Nombre de Perfil',
             inputs: [
-              { id: 'modal-username-val', label: 'Nombre de usuario', value: store.getUser().username },
-              { id: 'modal-level-val', label: 'Rango / Título Otaku', value: store.getUser().levelTitle }
+              { id: 'modal-username-val', label: 'Nombre de usuario', value: store.getUser().username }
             ],
-            confirmText: 'Guardar Cambios',
+            confirmText: 'Guardar Nombre',
             onConfirm: (data) => {
               const username = (data['modal-username-val'] || '').trim();
-              const levelTitle = (data['modal-level-val'] || '').trim();
               if (username) {
-                store.updateUser({ username, levelTitle: levelTitle || 'Otaku Curator' });
+                store.updateUser({ username });
                 this.render(container);
-                window.AniVault.ui.showToast('Perfil actualizado correctamente', 'success');
+                window.AniVault.ui.showToast('Nombre actualizado correctamente', 'success');
               }
             }
           });

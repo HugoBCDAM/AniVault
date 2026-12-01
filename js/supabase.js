@@ -394,6 +394,46 @@ window.AniVault = window.AniVault || {};
       if (!this.currentUser) return null;
       return localStorage.getItem(STORAGE_KEYS.LAST_SYNC_PREFIX + this.currentUser.id);
     }
+
+    async fetchUserProfile() {
+      if (!this.isAuthenticated()) return null;
+      try {
+        const { data, error } = await this.client
+          .from('user_settings')
+          .select('username, avatar_url, level_title, updated_at')
+          .eq('id', this.currentUser.id)
+          .maybeSingle();
+        if (error) throw error;
+        return data ? {
+          username: data.username,
+          avatarUrl: data.avatar_url,
+          levelTitle: data.level_title,
+          updatedAt: data.updated_at
+        } : null;
+      } catch (err) {
+        console.warn('Error obteniendo perfil de Supabase:', err);
+        return null;
+      }
+    }
+
+    async upsertUserProfile(userPatch = {}) {
+      if (!this.isAuthenticated()) return false;
+      try {
+        const payload = {
+          id: this.currentUser.id,
+          username: userPatch.username || 'Mi Perfil',
+          avatar_url: userPatch.avatarUrl || '',
+          level_title: userPatch.levelTitle || '',
+          updated_at: new Date().toISOString()
+        };
+        const { error } = await this.client.from('user_settings').upsert(payload, { onConflict: 'id' });
+        if (error) throw error;
+        return true;
+      } catch (err) {
+        console.warn('Error guardando perfil en Supabase:', err);
+        return false;
+      }
+    }
   }
 
   window.AniVault.supabaseService = new SupabaseService();
