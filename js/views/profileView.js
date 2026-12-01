@@ -163,6 +163,26 @@ window.AniVault.views = window.AniVault.views || {};
             </button>
           </div>
 
+          <!-- Install as Native App (PWA) -->
+          <div class="bg-surface-container-low rounded-2xl p-4 border border-white/5 shadow-md flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <img src="assets/logo.png" alt="AniVault" class="w-7 h-7 rounded-lg object-contain"/>
+                <h3 class="font-display font-bold text-sm text-on-surface">Instalar AniVault como Aplicación</h3>
+              </div>
+              <span class="text-[10px] font-mono font-bold text-primary bg-primary/15 px-2 py-0.5 rounded-full">PWA App</span>
+            </div>
+
+            <p class="text-xs text-on-surface-variant leading-relaxed">
+              Descarga AniVault como una aplicación independiente en tu PC o móvil (con acceso directo y su icono oficial, sin barra de navegador).
+            </p>
+
+            <button id="btn-install-pwa-profile" type="button" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-primary to-primary-container text-on-primary text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-2 shadow-md">
+              <span class="material-symbols-outlined text-[18px]">install_mobile</span>
+              <span>Descargar / Instalar Aplicación</span>
+            </button>
+          </div>
+
           <!-- Backup & Data (JSON) -->
           <div class="bg-surface-container-low rounded-2xl p-4 border border-white/5 shadow-md flex flex-col gap-3">
             <div class="flex items-center gap-2">
@@ -331,6 +351,16 @@ window.AniVault.views = window.AniVault.views || {};
             localStorage.removeItem('anivault_telegram_token');
           }
           window.AniVault.ui.showToast('Token de Telegram guardado', 'info');
+        };
+      }
+
+      // Instalar como aplicación (PWA)
+      const installPwaBtn = container.querySelector('#btn-install-pwa-profile');
+      if (installPwaBtn) {
+        installPwaBtn.onclick = () => {
+          if (typeof window.AniVault.promptInstall === 'function') {
+            window.AniVault.promptInstall();
+          }
         };
       }
 

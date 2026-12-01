@@ -1,0 +1,32 @@
+{
+  "name": "AniVault - Gestor de Biblioteca Anime",
+  "short_name": "AniVault",
+  "description": "Tu bóveda personal de anime sincronizada con Supabase y Telegram.",
+  "start_url": "/#/biblioteca",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#11131c",
+  "theme_color": "#11131c",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

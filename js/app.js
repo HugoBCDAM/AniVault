@@ -58,6 +58,88 @@ window.AniVault = window.AniVault || {};
     }
   }
 
+  function initPWA() {
+    window.AniVault.deferredInstallPrompt = null;
+
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+    const installBtn = document.getElementById('header-install-btn');
+
+    const updateInstallVisibility = () => {
+      if (!installBtn) return;
+      if (isStandalone) {
+        installBtn.classList.add('hidden');
+        installBtn.classList.remove('flex');
+        return;
+      }
+      if (window.AniVault.deferredInstallPrompt || isIOS) {
+        installBtn.classList.remove('hidden');
+        installBtn.classList.add('flex');
+      }
+    };
+
+    window.AniVault.promptInstall = async () => {
+      const promptEvent = window.AniVault.deferredInstallPrompt;
+      if (promptEvent) {
+        promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          window.AniVault.deferredInstallPrompt = null;
+          updateInstallVisibility();
+          window.AniVault.ui?.showToast('¡AniVault se está instalando como aplicación! 🚀', 'success');
+        }
+        return;
+      }
+
+      if (isStandalone) {
+        window.AniVault.ui?.showToast('Ya estás usando AniVault como aplicación instalada ✅', 'info');
+        return;
+      }
+
+      if (isIOS) {
+        window.AniVault.ui?.showModal({
+          title: 'Instalar AniVault en iPhone / iPad',
+          message: 'En Safari, pulsa el botón Compartir (cuadrado con flecha hacia arriba) en la barra inferior y selecciona "Añadir a pantalla de inicio". Se instalará con su icono oficial de AniVault.',
+          confirmText: 'Entendido'
+        });
+      } else {
+        window.AniVault.ui?.showModal({
+          title: 'Instalar AniVault como Aplicación',
+          message: 'Pulsa el icono de instalar en la barra de direcciones de tu navegador (arriba a la derecha en Chrome/Edge) o abre el menú (⋮) → "Instalar AniVault" / "Añadir a pantalla de inicio".',
+          confirmText: 'Entendido'
+        });
+      }
+    };
+
+    if (installBtn) {
+      installBtn.onclick = () => window.AniVault.promptInstall();
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      window.AniVault.deferredInstallPrompt = e;
+      updateInstallVisibility();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      window.AniVault.deferredInstallPrompt = null;
+      if (installBtn) {
+        installBtn.classList.add('hidden');
+        installBtn.classList.remove('flex');
+      }
+      window.AniVault.ui?.showToast('¡AniVault instalada correctamente en tu dispositivo! 🎉', 'success');
+    });
+
+    updateInstallVisibility();
+
+    // Registrar Service Worker para habilitar instalación PWA nativa
+    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.warn('No se pudo registrar el Service Worker PWA:', err);
+      });
+    }
+  }
+
   function bootstrap() {
     const container = document.getElementById('app-container');
     if (!container) return;
@@ -67,6 +149,7 @@ window.AniVault = window.AniVault || {};
       window.AniVault.router.init(container);
     }
 
+    initPWA();
     updateHeaderTelemetry();
 
     // Escuchar cambios del store para mantener la cabecera sincronizada

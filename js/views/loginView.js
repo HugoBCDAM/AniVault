@@ -14,13 +14,8 @@ window.AniVault.views = window.AniVault.views || {};
           <!-- Glowing Emblem -->
           <div class="relative mb-4 group cursor-pointer">
             <div class="absolute inset-0 bg-gradient-to-tr from-primary via-secondary to-tertiary rounded-2xl blur-xl opacity-50 group-hover:opacity-75 transition-opacity"></div>
-            <div class="relative w-20 h-20 bg-surface-container-high rounded-2xl p-2 flex items-center justify-center shadow-2xl border border-white/10">
-              <div class="w-full h-full rounded-xl bg-surface-container-lowest flex items-center justify-center overflow-hidden relative">
-                <span class="material-symbols-outlined text-[42px] text-primary" style="font-variation-settings: 'FILL' 1;">cloud_sync</span>
-                <div class="absolute -bottom-1 -right-1 w-6 h-6 bg-tertiary-container rounded-full flex items-center justify-center text-on-tertiary-container shadow-md">
-                  <span class="material-symbols-outlined text-[14px]">verified_user</span>
-                </div>
-              </div>
+            <div class="relative w-24 h-24 rounded-2xl p-1 flex items-center justify-center">
+              <img src="assets/logo.png" alt="AniVault Logo" class="w-full h-full object-contain drop-shadow-[0_0_20px_rgba(160,120,255,0.5)]"/>
             </div>
           </div>
 

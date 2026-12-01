@@ -4,6 +4,17 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
   <title>AniVault - Gestor de Biblioteca Anime</title>
+
+  <!-- PWA Manifest & App Icons -->
+  <link rel="manifest" href="manifest.webmanifest"/>
+  <meta name="theme-color" content="#11131c"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="AniVault"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png"/>
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png"/>
   
   <!-- Google Fonts: Outfit, Inter, JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -103,17 +114,21 @@
     <div class="h-16 px-4 md:px-8 max-w-6xl mx-auto flex items-center justify-between gap-3">
       <!-- Brand & Section Label -->
       <a href="#/biblioteca" class="flex items-center gap-2.5 min-w-0 group cursor-pointer">
-        <div class="w-8 h-8 rounded-lg bg-primary-container/20 border border-primary/30 flex items-center justify-center text-primary group-hover:scale-105 transition-transform shadow-[0_0_12px_rgba(208,188,255,0.25)]">
-          <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">video_library</span>
-        </div>
+        <img src="assets/logo.png" alt="AniVault Logo" class="w-9 h-9 rounded-xl object-contain shrink-0 group-hover:scale-105 transition-transform drop-shadow-[0_0_10px_rgba(208,188,255,0.35)]"/>
         <div class="flex flex-col">
           <span class="font-display font-bold text-[18px] text-on-surface tracking-tight leading-none group-hover:text-primary transition-colors">AniVault</span>
           <span class="font-sans text-[11px] font-semibold text-on-surface-variant truncate tracking-wide" id="header-section-label">Biblioteca</span>
         </div>
       </a>
 
-      <!-- Quick Status Badges (Supabase + Telegram) -->
+      <!-- Quick Status Badges (Install + Supabase + Telegram) -->
       <div class="flex items-center gap-2">
+        <!-- Install PWA App Pill (auto-visible when installable) -->
+        <button id="header-install-btn" type="button" title="Instalar AniVault como aplicación" class="hidden items-center gap-1 bg-primary/20 hover:bg-primary/30 text-primary px-2.5 py-1 rounded-full text-xs font-bold transition-all active:scale-95 border border-primary/30 shadow-[0_0_12px_rgba(208,188,255,0.25)]">
+          <span class="material-symbols-outlined text-[15px]">install_desktop</span>
+          <span class="text-[11px] font-semibold hidden sm:inline">Instalar App</span>
+          <span class="text-[11px] font-semibold sm:hidden">App</span>
+        </button>
         <!-- Supabase Cloud Sync Status Pill -->
         <button id="header-sync-btn" title="Configurar o ver estado de sincronización" class="flex items-center gap-1.5 bg-surface-container-high/80 hover:bg-surface-container-highest px-3 py-1 rounded-full text-xs transition-all active:scale-95 border border-white/5 shadow-inner">
           <span class="material-symbols-outlined text-[15px] text-tertiary" id="header-sync-icon">cloud_done</span>
@@ -186,17 +201,17 @@
   <div id="toast-container" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-full max-w-sm px-4"></div>
 
   <!-- Universal Scripts: Sin Bloqueo CORS en file:// ni en Servidores HTTP -->
-  <script src="js/seedData.js?v=20261127"></script>
-  <script src="js/supabase.js?v=20261127"></script>
-  <script src="js/store.js?v=20261127"></script>
-  <script src="js/ui.js?v=20261127"></script>
-  <script src="js/views/libraryView.js?v=20261127"></script>
-  <script src="js/views/detailView.js?v=20261127"></script>
-  <script src="js/views/favoritesView.js?v=20261127"></script>
-  <script src="js/views/addView.js?v=20261127"></script>
-  <script src="js/views/profileView.js?v=20261127"></script>
-  <script src="js/views/loginView.js?v=20261127"></script>
-  <script src="js/router.js?v=20261127"></script>
-  <script src="js/app.js?v=20261127"></script>
+  <script src="js/seedData.js?v=20261201"></script>
+  <script src="js/supabase.js?v=20261201"></script>
+  <script src="js/store.js?v=20261201"></script>
+  <script src="js/ui.js?v=20261201"></script>
+  <script src="js/views/libraryView.js?v=20261201"></script>
+  <script src="js/views/detailView.js?v=20261201"></script>
+  <script src="js/views/favoritesView.js?v=20261201"></script>
+  <script src="js/views/addView.js?v=20261201"></script>
+  <script src="js/views/profileView.js?v=20261201"></script>
+  <script src="js/views/loginView.js?v=20261201"></script>
+  <script src="js/router.js?v=20261201"></script>
+  <script src="js/app.js?v=20261201"></script>
 </body>
 </html>
