@@ -1,28 +1,45 @@
 /**
- * AniVault - Cliente y Sincronización con Supabase (PostgreSQL)
+ * AniVault - Cliente, Autenticación Multi-Usuario y Sincronización con Supabase
  * Namespace: window.AniVault.supabaseService
  */
 window.AniVault = window.AniVault || {};
 
 (function () {
+  // Credenciales públicas del proyecto (seguras en frontend gracias a RLS por user_id)
+  const DEFAULT_SUPABASE_URL = 'https://lmgpqvdgxosujoysreoh.supabase.co';
+  const DEFAULT_SUPABASE_KEY = 'sb_publishable_f8ZYU_5P2mkdtnZsFnhEng_8-YsYO59';
+
   const STORAGE_KEYS = {
-    SUPABASE_URL: 'anivault_supabase_url',
-    SUPABASE_KEY: 'anivault_supabase_key',
-    LAST_SYNC: 'anivault_supabase_last_sync'
+    LAST_SYNC_PREFIX: 'anivault_supabase_last_sync_'
   };
+
+  function normalizeSupabaseUrl(rawUrl) {
+    let url = (rawUrl || DEFAULT_SUPABASE_URL).trim();
+    url = url.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+    return url || DEFAULT_SUPABASE_URL;
+  }
 
   class SupabaseService {
     constructor() {
       this.client = null;
-      this.url = localStorage.getItem(STORAGE_KEYS.SUPABASE_URL) || '';
-      this.key = localStorage.getItem(STORAGE_KEYS.SUPABASE_KEY) || '';
+      this.url = normalizeSupabaseUrl(DEFAULT_SUPABASE_URL);
+      this.key = DEFAULT_SUPABASE_KEY;
+      this.currentUser = null;
+      this.authListeners = new Set();
       this.initClient();
     }
 
     initClient() {
       if (this.url && this.key && window.supabase && typeof window.supabase.createClient === 'function') {
         try {
-          this.client = window.supabase.createClient(this.url, this.key);
+          this.client = window.supabase.createClient(this.url, this.key, {
+            auth: {
+              flowType: 'pkce',
+              detectSessionInUrl: true,
+              persistSession: true,
+              autoRefreshToken: true
+            }
+          });
         } catch (err) {
           console.warn('Error al inicializar cliente Supabase:', err);
           this.client = null;
@@ -36,77 +53,236 @@ window.AniVault = window.AniVault || {};
       return Boolean(this.client);
     }
 
-    getCredentials() {
+    isAuthenticated() {
+      return Boolean(this.client && this.currentUser);
+    }
+
+    getCurrentUser() {
+      return this.currentUser;
+    }
+
+    getAuthUserProfile() {
+      if (!this.currentUser) return null;
+      const meta = this.currentUser.user_metadata || {};
+      const email = this.currentUser.email || '';
+      const provider = (this.currentUser.app_metadata && this.currentUser.app_metadata.provider) || 'email';
+      const fallbackName = email ? email.split('@')[0] : 'Usuario AniVault';
       return {
-        url: this.url,
-        key: this.key
+        id: this.currentUser.id,
+        email,
+        provider,
+        username: meta.full_name || meta.name || meta.username || fallbackName,
+        avatarUrl: meta.avatar_url || meta.picture || ''
       };
     }
 
-    saveCredentials(url, key) {
-      this.url = (url || '').trim();
-      this.key = (key || '').trim();
-      if (this.url && this.key) {
-        localStorage.setItem(STORAGE_KEYS.SUPABASE_URL, this.url);
-        localStorage.setItem(STORAGE_KEYS.SUPABASE_KEY, this.key);
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.SUPABASE_URL);
-        localStorage.removeItem(STORAGE_KEYS.SUPABASE_KEY);
-      }
-      this.initClient();
+    onAuthChange(cb) {
+      this.authListeners.add(cb);
+      return () => this.authListeners.delete(cb);
     }
+
+    notifyAuthChange() {
+      this.authListeners.forEach(cb => {
+        try { cb(this.currentUser); } catch (e) { console.error('Error en authListener:', e); }
+      });
+    }
+
+    async initSession() {
+      if (!this.client) return null;
+      try {
+        const { data, error } = await this.client.auth.getSession();
+        if (error) {
+          console.warn('Error leyendo sesión Supabase:', error.message);
+        }
+        this.currentUser = data && data.session ? data.session.user : null;
+
+        // Limpiar ?code=... de la URL tras PKCE OAuth si existe
+        if (window.location.search && window.location.search.includes('code=')) {
+          const cleanUrl = window.location.pathname + (window.location.hash || '#/biblioteca');
+          window.history.replaceState({}, document.title, cleanUrl);
+        }
+
+        // Escuchar cambios futuros de sesión (login, logout, refresh token)
+        if (!this._authSubscribed) {
+          this._authSubscribed = true;
+          this.client.auth.onAuthStateChange((_event, session) => {
+            const newUser = session ? session.user : null;
+            const prevId = this.currentUser ? this.currentUser.id : null;
+            const nextId = newUser ? newUser.id : null;
+            this.currentUser = newUser;
+            if (prevId !== nextId) {
+              this.notifyAuthChange();
+            }
+          });
+        }
+
+        return this.currentUser;
+      } catch (err) {
+        console.warn('Error inicializando sesión:', err);
+        this.currentUser = null;
+        return null;
+      }
+    }
+
+    // --- AUTENTICACIÓN (GOOGLE & EMAIL/CONTRASEÑA) ---
+
+    async signUpWithEmail(email, password, username = '') {
+      if (!this.client) return { success: false, message: 'Cliente Supabase no disponible.' };
+      try {
+        const cleanEmail = (email || '').trim().toLowerCase();
+        const { data, error } = await this.client.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            emailRedirectTo: window.location.origin + '/',
+            data: {
+              username: (username || '').trim() || cleanEmail.split('@')[0]
+            }
+          }
+        });
+
+        if (error) {
+          return { success: false, message: this.translateAuthError(error.message) };
+        }
+
+        // Si Supabase tiene confirmación por email activada, session viene null hasta confirmar
+        if (data.user && !data.session) {
+          return {
+            success: true,
+            needsEmailConfirmation: true,
+            message: '¡Cuenta creada! Revisa tu bandeja de entrada (y spam) para confirmar tu correo electrónico y luego inicia sesión.'
+          };
+        }
+
+        this.currentUser = data.session ? data.session.user : data.user;
+        this.notifyAuthChange();
+        return { success: true, needsEmailConfirmation: false, user: this.currentUser };
+      } catch (err) {
+        return { success: false, message: err.message };
+      }
+    }
+
+    async signInWithEmail(email, password) {
+      if (!this.client) return { success: false, message: 'Cliente Supabase no disponible.' };
+      try {
+        const cleanEmail = (email || '').trim().toLowerCase();
+        const { data, error } = await this.client.auth.signInWithPassword({
+          email: cleanEmail,
+          password
+        });
+
+        if (error) {
+          return { success: false, message: this.translateAuthError(error.message) };
+        }
+
+        this.currentUser = data.session ? data.session.user : data.user;
+        this.notifyAuthChange();
+        return { success: true, user: this.currentUser };
+      } catch (err) {
+        return { success: false, message: err.message };
+      }
+    }
+
+    async signInWithGoogle() {
+      if (!this.client) return { success: false, message: 'Cliente Supabase no disponible.' };
+      if (window.location.protocol === 'file:') {
+        return {
+          success: false,
+          message: 'El inicio de sesión con Google requiere abrir AniVault desde una URL web (https://...vercel.app o localhost).'
+        };
+      }
+      try {
+        const { error } = await this.client.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: window.location.origin + '/'
+          }
+        });
+        if (error) {
+          return { success: false, message: this.translateAuthError(error.message) };
+        }
+        return { success: true };
+      } catch (err) {
+        return { success: false, message: err.message };
+      }
+    }
+
+    async signOut() {
+      if (this.client) {
+        try {
+          await this.client.auth.signOut();
+        } catch (err) {
+          console.warn('Error al cerrar sesión:', err);
+        }
+      }
+      this.currentUser = null;
+      this.notifyAuthChange();
+    }
+
+    translateAuthError(msg = '') {
+      const m = msg.toLowerCase();
+      if (m.includes('invalid login credentials')) return 'Correo o contraseña incorrectos.';
+      if (m.includes('email not confirmed')) return 'Debes confirmar tu correo electrónico antes de iniciar sesión (revisa tu bandeja de entrada o spam).';
+      if (m.includes('user already registered')) return 'Ya existe una cuenta registrada con este correo. Prueba a iniciar sesión.';
+      if (m.includes('password should be at least')) return 'La contraseña debe tener al menos 6 caracteres.';
+      if (m.includes('provider is not enabled') || m.includes('unsupported provider')) {
+        return 'El inicio de sesión con Google aún no está activado en el panel de Supabase (Authentication > Providers > Google).';
+      }
+      if (m.includes('unable to validate email address')) return 'Introduce un correo electrónico válido.';
+      if (m.includes('rate limit')) return 'Demasiados intentos seguidos. Espera un minuto y vuelve a intentarlo.';
+      return msg;
+    }
+
+    // --- OPERACIONES DE BASE DE DATOS AISLADAS POR USER_ID ---
 
     async testConnection() {
       if (!this.isConfigured()) {
-        return { success: false, message: 'Faltan credenciales de Supabase (URL y Anon Key).' };
+        return { success: false, message: 'Cliente Supabase no inicializado.' };
       }
-
-      // Detección proactiva de Secret Key (no permitida en navegadores)
-      if (this.key && this.key.startsWith('sb_secret_')) {
-        return {
-          success: false,
-          message: '⚠️ Has introducido una "Secret Key" (clave maestra privada). Por seguridad, Supabase prohíbe el uso de Secret Keys en el navegador web (error: "Forbidden use of secret API key in browser").\n\nSolución: En tu panel de Supabase ve a "Project Settings > API", busca la sección "Project API keys" y copia la clave "anon" o "publishable" (suele empezar por eyJhbGci... o sb_publishable_).'
-        };
+      if (!this.currentUser) {
+        return { success: false, message: 'Inicia sesión para comprobar la sincronización privada de tu biblioteca.' };
       }
-
       try {
-        const { data, error } = await this.client.from('animes').select('id').limit(1);
+        const { error } = await this.client.from('animes').select('id').eq('user_id', this.currentUser.id).limit(1);
         if (error) {
-          if (error.code === '42501' || (error.message && error.message.includes('permission denied'))) {
-            return {
-              success: false,
-              message: '⚠️ Error de permisos en la base de datos (PostgreSQL 42501): La tabla "animes" existe pero le faltan permisos para los roles de Supabase.\n\nSolución: Ve al "SQL Editor" de tu proyecto Supabase y ejecuta:\n\nGRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;\nGRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;\nGRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;'
-            };
-          }
           return { success: false, message: `Error de Supabase: ${error.message}` };
         }
-        return { success: true, message: '¡Conexión con Supabase establecida con éxito! Tu catálogo ahora está vinculado con la nube.' };
+        return { success: true, message: `¡Conectado como ${this.currentUser.email}! Tu biblioteca privada está sincronizada.` };
       } catch (err) {
         return { success: false, message: `No se pudo conectar: ${err.message}` };
       }
     }
 
     async fetchAllAnimes() {
-      if (!this.isConfigured()) return null;
+      if (!this.isAuthenticated()) return null;
       try {
-        const { data, error } = await this.client.from('animes').select('*').order('updated_at', { ascending: false });
+        const { data, error } = await this.client
+          .from('animes')
+          .select('*')
+          .eq('user_id', this.currentUser.id)
+          .order('updated_at', { ascending: false });
+
         if (error) throw error;
-        return (data || []).map(row => ({
-          id: row.id,
-          title: row.title,
-          altTitle: row.alt_title,
-          studio: row.studio,
-          genres: row.genres,
-          status: row.status,
-          coverUrl: row.cover_url,
-          bannerUrl: row.banner_url,
-          seasons: row.seasons || [],
-          movies: row.movies || [],
-          rating: Number(row.rating) || 0,
-          favorite: Boolean(row.favorite),
-          notes: row.notes || '',
-          updatedAt: row.updated_at
-        }));
+        return (data || []).map(row => {
+          const movies = Array.isArray(row.movies) ? row.movies : [];
+          return {
+            id: row.id,
+            title: row.title,
+            altTitle: row.alt_title,
+            studio: row.studio,
+            genres: row.genres,
+            status: row.status,
+            coverUrl: row.cover_url,
+            bannerUrl: row.banner_url,
+            seasons: row.seasons || [],
+            movies,
+            ovasCount: movies.filter(m => m && m.type === 'ova').length,
+            rating: Number(row.rating) || 0,
+            favorite: Boolean(row.favorite),
+            notes: row.notes || '',
+            updatedAt: row.updated_at
+          };
+        });
       } catch (err) {
         console.warn('Error al obtener animes de Supabase:', err);
         return null;
@@ -114,9 +290,10 @@ window.AniVault = window.AniVault || {};
     }
 
     async upsertAnime(anime) {
-      if (!this.isConfigured()) return false;
+      if (!this.isAuthenticated()) return false;
       try {
         const payload = {
+          user_id: this.currentUser.id,
           id: anime.id,
           title: anime.title,
           alt_title: anime.altTitle || '',
@@ -132,9 +309,9 @@ window.AniVault = window.AniVault || {};
           notes: anime.notes || '',
           updated_at: new Date().toISOString()
         };
-        const { error } = await this.client.from('animes').upsert(payload);
+        const { error } = await this.client.from('animes').upsert(payload, { onConflict: 'user_id,id' });
         if (error) throw error;
-        localStorage.setItem(STORAGE_KEYS.LAST_SYNC, new Date().toISOString());
+        localStorage.setItem(STORAGE_KEYS.LAST_SYNC_PREFIX + this.currentUser.id, new Date().toISOString());
         return true;
       } catch (err) {
         console.warn('Error al guardar anime en Supabase:', err);
@@ -143,11 +320,15 @@ window.AniVault = window.AniVault || {};
     }
 
     async deleteAnime(id) {
-      if (!this.isConfigured()) return false;
+      if (!this.isAuthenticated()) return false;
       try {
-        const { error } = await this.client.from('animes').delete().eq('id', id);
+        const { error } = await this.client
+          .from('animes')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', this.currentUser.id);
         if (error) throw error;
-        localStorage.setItem(STORAGE_KEYS.LAST_SYNC, new Date().toISOString());
+        localStorage.setItem(STORAGE_KEYS.LAST_SYNC_PREFIX + this.currentUser.id, new Date().toISOString());
         return true;
       } catch (err) {
         console.warn('Error al eliminar anime de Supabase:', err);
@@ -155,10 +336,34 @@ window.AniVault = window.AniVault || {};
       }
     }
 
-    async syncAll(localAnimes) {
-      if (!this.isConfigured()) return { success: false, message: 'Supabase no configurado' };
+    async deleteAllForUser() {
+      if (!this.isAuthenticated()) return false;
       try {
+        const { error } = await this.client
+          .from('animes')
+          .delete()
+          .eq('user_id', this.currentUser.id);
+        if (error) throw error;
+        localStorage.setItem(STORAGE_KEYS.LAST_SYNC_PREFIX + this.currentUser.id, new Date().toISOString());
+        return true;
+      } catch (err) {
+        console.warn('Error al vaciar biblioteca en Supabase:', err);
+        return false;
+      }
+    }
+
+    async syncAll(localAnimes) {
+      if (!this.isAuthenticated()) return { success: false, message: 'Debes iniciar sesión para sincronizar.' };
+      try {
+        if (!localAnimes || localAnimes.length === 0) {
+          await this.deleteAllForUser();
+          const now = new Date().toISOString();
+          localStorage.setItem(STORAGE_KEYS.LAST_SYNC_PREFIX + this.currentUser.id, now);
+          return { success: true, timestamp: now };
+        }
+
         const rows = localAnimes.map(a => ({
+          user_id: this.currentUser.id,
           id: a.id,
           title: a.title,
           alt_title: a.altTitle || '',
@@ -175,10 +380,10 @@ window.AniVault = window.AniVault || {};
           updated_at: a.updatedAt || new Date().toISOString()
         }));
 
-        const { error } = await this.client.from('animes').upsert(rows);
+        const { error } = await this.client.from('animes').upsert(rows, { onConflict: 'user_id,id' });
         if (error) throw error;
         const now = new Date().toISOString();
-        localStorage.setItem(STORAGE_KEYS.LAST_SYNC, now);
+        localStorage.setItem(STORAGE_KEYS.LAST_SYNC_PREFIX + this.currentUser.id, now);
         return { success: true, timestamp: now };
       } catch (err) {
         return { success: false, message: err.message };
@@ -186,7 +391,8 @@ window.AniVault = window.AniVault || {};
     }
 
     getLastSync() {
-      return localStorage.getItem(STORAGE_KEYS.LAST_SYNC);
+      if (!this.currentUser) return null;
+      return localStorage.getItem(STORAGE_KEYS.LAST_SYNC_PREFIX + this.currentUser.id);
     }
   }
 

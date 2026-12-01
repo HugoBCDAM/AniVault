@@ -1,14 +1,18 @@
 {
+  "id": "/",
   "name": "AniVault - Gestor de Biblioteca Anime",
   "short_name": "AniVault",
-  "description": "Tu bóveda personal de anime sincronizada con Supabase y Telegram.",
-  "start_url": "/#/biblioteca",
+  "description": "Tu bóveda personal de anime sincronizada en la nube.",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#11131c",
   "theme_color": "#11131c",
   "lang": "es",
+  "prefer_related_applications": false,
+  "categories": ["entertainment", "utilities"],
   "icons": [
     {
       "src": "assets/icon-192.png",
@@ -27,6 +31,26 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Mi Biblioteca",
+      "short_name": "Biblioteca",
+      "url": "/#/biblioteca",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Añadir Anime",
+      "short_name": "Añadir",
+      "url": "/#/anadir",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Favoritos",
+      "short_name": "Favoritos",
+      "url": "/#/favoritos",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

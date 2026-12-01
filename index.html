@@ -123,8 +123,8 @@
 
       <!-- Quick Status Badges (Install + Supabase + Telegram) -->
       <div class="flex items-center gap-2">
-        <!-- Install PWA App Pill (auto-visible when installable) -->
-        <button id="header-install-btn" type="button" title="Instalar AniVault como aplicación" class="hidden items-center gap-1 bg-primary/20 hover:bg-primary/30 text-primary px-2.5 py-1 rounded-full text-xs font-bold transition-all active:scale-95 border border-primary/30 shadow-[0_0_12px_rgba(208,188,255,0.25)]">
+        <!-- Install PWA App Pill (visible en PC y Móvil si no está instalada) -->
+        <button id="header-install-btn" type="button" title="Instalar AniVault como aplicación en PC o móvil" class="flex items-center gap-1 bg-primary/20 hover:bg-primary/30 text-primary px-2.5 py-1 rounded-full text-xs font-bold transition-all active:scale-95 border border-primary/30 shadow-[0_0_12px_rgba(208,188,255,0.25)]">
           <span class="material-symbols-outlined text-[15px]">install_desktop</span>
           <span class="text-[11px] font-semibold hidden sm:inline">Instalar App</span>
           <span class="text-[11px] font-semibold sm:hidden">App</span>
@@ -164,7 +164,7 @@
   </main>
 
   <!-- Bottom Navigation Bar (Mobile & Desktop Floating) -->
-  <nav class="fixed bottom-0 w-full z-40 pb-safe glass-nav shadow-[0_-4px_24px_rgba(0,0,0,0.5)]">
+  <nav id="main-bottom-nav" class="fixed bottom-0 w-full z-40 pb-safe glass-nav shadow-[0_-4px_24px_rgba(0,0,0,0.5)]">
     <div class="flex justify-around items-center h-16 max-w-lg mx-auto px-2">
       <!-- Tab 1: Biblioteca -->
       <a href="#/biblioteca" data-nav="biblioteca" class="nav-tab flex flex-col items-center justify-center min-w-[56px] min-h-[44px] gap-1 transition-all text-primary font-bold">
@@ -201,17 +201,17 @@
   <div id="toast-container" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-full max-w-sm px-4"></div>
 
   <!-- Universal Scripts: Sin Bloqueo CORS en file:// ni en Servidores HTTP -->
-  <script src="js/seedData.js?v=20261201"></script>
-  <script src="js/supabase.js?v=20261201"></script>
-  <script src="js/store.js?v=20261201"></script>
-  <script src="js/ui.js?v=20261201"></script>
-  <script src="js/views/libraryView.js?v=20261201"></script>
-  <script src="js/views/detailView.js?v=20261201"></script>
-  <script src="js/views/favoritesView.js?v=20261201"></script>
-  <script src="js/views/addView.js?v=20261201"></script>
-  <script src="js/views/profileView.js?v=20261201"></script>
-  <script src="js/views/loginView.js?v=20261201"></script>
-  <script src="js/router.js?v=20261201"></script>
-  <script src="js/app.js?v=20261201"></script>
+  <script src="js/seedData.js?v=20261201b"></script>
+  <script src="js/supabase.js?v=20261201b"></script>
+  <script src="js/store.js?v=20261201b"></script>
+  <script src="js/ui.js?v=20261201b"></script>
+  <script src="js/views/libraryView.js?v=20261201b"></script>
+  <script src="js/views/detailView.js?v=20261201b"></script>
+  <script src="js/views/favoritesView.js?v=20261201b"></script>
+  <script src="js/views/addView.js?v=20261201b"></script>
+  <script src="js/views/profileView.js?v=20261201b"></script>
+  <script src="js/views/loginView.js?v=20261201b"></script>
+  <script src="js/router.js?v=20261201b"></script>
+  <script src="js/app.js?v=20261201b"></script>
 </body>
 </html>

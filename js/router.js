@@ -31,8 +31,33 @@ window.AniVault.views = window.AniVault.views || {};
     }
 
     handleRoute() {
-      const { path, params } = this.parseHash();
+      let { path, params } = this.parseHash();
+      const supabase = window.AniVault.supabaseService;
+      const isAuthenticated = supabase && supabase.isAuthenticated();
+      const isGuest = localStorage.getItem('anivault_guest_mode') === '1';
+
+      // Guardia de sesión: exigir login salvo que haya sesión activa o modo local elegido
+      if (!isAuthenticated && !isGuest && path !== 'login') {
+        window.location.hash = '#/login';
+        return;
+      }
+
+      if (isAuthenticated && path === 'login') {
+        window.location.hash = '#/biblioteca';
+        return;
+      }
+
       this.currentPath = path;
+
+      // Mostrar u ocultar barra inferior según si estamos en login sin sesión
+      const bottomNav = document.getElementById('main-bottom-nav');
+      if (bottomNav) {
+        if (path === 'login' && !isAuthenticated) {
+          bottomNav.classList.add('hidden');
+        } else {
+          bottomNav.classList.remove('hidden');
+        }
+      }
 
       const views = window.AniVault.views;
       const routeMap = {

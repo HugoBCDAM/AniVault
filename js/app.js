@@ -19,7 +19,8 @@ window.AniVault = window.AniVault || {};
 
     if (!store) return;
 
-    const isConfigured = supabase && supabase.isConfigured();
+    const isAuthenticated = supabase && supabase.isAuthenticated();
+    const authProfile = isAuthenticated ? supabase.getAuthUserProfile() : null;
     const user = store.getUser();
 
     if (avatarImg && avatarIcon) {
@@ -34,17 +35,17 @@ window.AniVault = window.AniVault || {};
     }
 
     if (syncIcon && syncText && syncTextMobile) {
-      if (isConfigured) {
+      if (isAuthenticated) {
         syncIcon.textContent = 'cloud_done';
         syncIcon.className = 'material-symbols-outlined text-[15px] text-tertiary';
-        syncText.textContent = 'Supabase Conectado';
-        syncText.className = 'font-sans text-[11px] font-semibold text-tertiary hidden sm:inline';
+        syncText.textContent = authProfile && authProfile.email ? authProfile.email : 'Cloud Activo';
+        syncText.className = 'font-sans text-[11px] font-semibold text-tertiary hidden sm:inline max-w-[140px] truncate';
         syncTextMobile.textContent = 'Cloud';
         syncTextMobile.className = 'font-sans text-[11px] font-semibold text-tertiary sm:hidden';
       } else {
         syncIcon.textContent = 'cloud_off';
         syncIcon.className = 'material-symbols-outlined text-[15px] text-secondary';
-        syncText.textContent = 'Modo Local (Offline)';
+        syncText.textContent = 'Modo Local';
         syncText.className = 'font-sans text-[11px] font-semibold text-secondary hidden sm:inline';
         syncTextMobile.textContent = 'Local';
         syncTextMobile.className = 'font-sans text-[11px] font-semibold text-secondary sm:hidden';
@@ -53,7 +54,7 @@ window.AniVault = window.AniVault || {};
 
     if (syncBtn) {
       syncBtn.onclick = () => {
-        window.location.hash = '#/perfil';
+        window.location.hash = isAuthenticated ? '#/perfil' : '#/login';
       };
     }
   }
@@ -72,10 +73,9 @@ window.AniVault = window.AniVault || {};
         installBtn.classList.remove('flex');
         return;
       }
-      if (window.AniVault.deferredInstallPrompt || isIOS) {
-        installBtn.classList.remove('hidden');
-        installBtn.classList.add('flex');
-      }
+      // Visible tanto en PC como en móvil cuando aún no está instalada como app
+      installBtn.classList.remove('hidden');
+      installBtn.classList.add('flex');
     };
 
     window.AniVault.promptInstall = async () => {
@@ -102,10 +102,16 @@ window.AniVault = window.AniVault || {};
           message: 'En Safari, pulsa el botón Compartir (cuadrado con flecha hacia arriba) en la barra inferior y selecciona "Añadir a pantalla de inicio". Se instalará con su icono oficial de AniVault.',
           confirmText: 'Entendido'
         });
+      } else if (/firefox/i.test(window.navigator.userAgent)) {
+        window.AniVault.ui?.showModal({
+          title: 'Instalar AniVault en PC',
+          message: 'Firefox en PC no incluye instalación nativa de aplicaciones web (PWA). Para descargar AniVault como aplicación de escritorio en Windows/Mac con su icono oficial, abre esta misma URL en Google Chrome o Microsoft Edge y pulsa el botón "Instalar" (⊕) en la barra de direcciones.',
+          confirmText: 'Entendido'
+        });
       } else {
         window.AniVault.ui?.showModal({
-          title: 'Instalar AniVault como Aplicación',
-          message: 'Pulsa el icono de instalar en la barra de direcciones de tu navegador (arriba a la derecha en Chrome/Edge) o abre el menú (⋮) → "Instalar AniVault" / "Añadir a pantalla de inicio".',
+          title: 'Instalar AniVault en PC o Móvil',
+          message: 'En Chrome o Edge (PC), mira a la derecha de la barra de direcciones el icono de Instalar (pantalla con flecha) o abre el menú (⋮) → "Guardar y compartir" / "Aplicaciones" → "Instalar AniVault...".\n\nEn móvil Android: menú (⋮) → "Instalar aplicación".',
           confirmText: 'Entendido'
         });
       }
@@ -140,21 +146,44 @@ window.AniVault = window.AniVault || {};
     }
   }
 
-  function bootstrap() {
+  async function bootstrap() {
     const container = document.getElementById('app-container');
     if (!container) return;
 
-    // Inicializar router con el contenedor principal
+    const supabase = window.AniVault.supabaseService;
+    const store = window.AniVault.store;
+
+    initPWA();
+
+    // 1. Recuperar sesión activa (Email o Google PKCE) antes de montar rutas
+    if (supabase) {
+      const user = await supabase.initSession();
+      if (store) {
+        await store.setAuthUser(user);
+      }
+
+      // Escuchar cambios futuros de cuenta (login / logout / OAuth)
+      supabase.onAuthChange(async (changedUser) => {
+        if (store) {
+          await store.setAuthUser(changedUser);
+        }
+        updateHeaderTelemetry();
+        if (window.AniVault.router) {
+          window.AniVault.router.handleRoute();
+        }
+      });
+    }
+
+    // 2. Inicializar router ya con la sesión cargada
     if (window.AniVault.router) {
       window.AniVault.router.init(container);
     }
 
-    initPWA();
     updateHeaderTelemetry();
 
     // Escuchar cambios del store para mantener la cabecera sincronizada
-    if (window.AniVault.store) {
-      window.AniVault.store.subscribe(() => {
+    if (store) {
+      store.subscribe(() => {
         updateHeaderTelemetry();
       });
     }

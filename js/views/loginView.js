@@ -1,5 +1,5 @@
 /**
- * AniVault - Login / Welcome View
+ * AniVault - Login / Registro Multi-Usuario (Google + Correo/Contraseña)
  * Namespace: window.AniVault.views.login
  */
 window.AniVault = window.AniVault || {};
@@ -7,29 +7,46 @@ window.AniVault.views = window.AniVault.views || {};
 
 (function () {
   const loginView = {
+    mode: 'login', // 'login' | 'register'
+    showPassword: false,
+
     render(container) {
+      const isRegister = this.mode === 'register';
+
       container.innerHTML = `
-        <div class="flex flex-col w-full max-w-md mx-auto items-center text-center py-6 pb-20">
+        <div class="flex flex-col w-full max-w-md mx-auto items-center text-center py-4 pb-16">
           
-          <!-- Glowing Emblem -->
-          <div class="relative mb-4 group cursor-pointer">
-            <div class="absolute inset-0 bg-gradient-to-tr from-primary via-secondary to-tertiary rounded-2xl blur-xl opacity-50 group-hover:opacity-75 transition-opacity"></div>
-            <div class="relative w-24 h-24 rounded-2xl p-1 flex items-center justify-center">
+          <!-- Logo oficial AniVault -->
+          <div class="relative mb-3 group">
+            <div class="absolute inset-0 bg-gradient-to-tr from-primary via-secondary to-tertiary rounded-2xl blur-xl opacity-45"></div>
+            <div class="relative w-20 h-20 rounded-2xl p-1 flex items-center justify-center">
               <img src="assets/logo.png" alt="AniVault Logo" class="w-full h-full object-contain drop-shadow-[0_0_20px_rgba(160,120,255,0.5)]"/>
             </div>
           </div>
 
-          <h1 class="font-display font-extrabold text-2xl md:text-3xl text-on-surface tracking-tight mb-2">
-            Tu Biblioteca Anime siempre contigo
+          <h1 class="font-display font-extrabold text-2xl text-on-surface tracking-tight">
+            AniVault
           </h1>
-          <p class="text-xs text-on-surface-variant max-w-sm px-2 leading-relaxed">
-            Sincroniza tus animes, temporadas, películas y capítulos en la nube con Supabase y Vercel. Accede desde tu móvil o PC sin perder nada.
+          <p class="text-xs text-on-surface-variant max-w-xs mt-1 leading-relaxed">
+            Accede a tu biblioteca personal de anime sincronizada en todos tus dispositivos.
           </p>
 
-          <!-- Primary Actions -->
-          <div class="mt-6 flex flex-col items-center w-full gap-3">
-            <button id="btn-login-google-action" class="w-full relative group overflow-hidden bg-white text-surface py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2.5 shadow-xl active:scale-[0.98] transition-all">
-              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+          <!-- Card de Autenticación -->
+          <div class="w-full mt-5 bg-surface-container-low rounded-2xl p-5 border border-white/10 shadow-2xl text-left flex flex-col gap-4">
+            
+            <!-- Selector Iniciar Sesión / Crear Cuenta -->
+            <div class="grid grid-cols-2 gap-1 bg-surface-container p-1 rounded-xl border border-white/5">
+              <button id="tab-auth-login" type="button" class="py-2 rounded-lg text-xs font-bold transition-all ${!isRegister ? 'bg-primary text-on-primary shadow-md' : 'text-on-surface-variant hover:text-on-surface'}">
+                Iniciar Sesión
+              </button>
+              <button id="tab-auth-register" type="button" class="py-2 rounded-lg text-xs font-bold transition-all ${isRegister ? 'bg-primary text-on-primary shadow-md' : 'text-on-surface-variant hover:text-on-surface'}">
+                Crear Cuenta
+              </button>
+            </div>
+
+            <!-- Botón Google OAuth -->
+            <button id="btn-login-google-action" type="button" class="w-full bg-white hover:bg-gray-100 text-surface py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2.5 shadow-lg active:scale-[0.98] transition-all">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
                 <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"></path>
@@ -38,44 +55,155 @@ window.AniVault.views = window.AniVault.views || {};
               <span>Continuar con Google</span>
             </button>
 
-            <a href="#/biblioteca" class="py-2 px-4 text-on-surface-variant hover:text-secondary text-xs font-semibold transition-colors flex items-center gap-1 group">
-              <span>Explorar en modo local (sin sincronizar)</span>
-              <span class="material-symbols-outlined text-[16px] transition-transform group-hover:translate-x-0.5">arrow_forward</span>
-            </a>
+            <div class="flex items-center gap-3">
+              <div class="h-[1px] flex-1 bg-white/10"></div>
+              <span class="text-[10px] font-mono uppercase text-outline">o con tu correo</span>
+              <div class="h-[1px] flex-1 bg-white/10"></div>
+            </div>
+
+            <!-- Formulario Correo + Contraseña -->
+            <form id="auth-email-form" class="flex flex-col gap-3">
+              ${isRegister ? `
+                <div>
+                  <label class="block text-[11px] font-bold text-outline uppercase mb-1" for="auth-username">Nombre / Apodo</label>
+                  <input id="auth-username" type="text" placeholder="Ej. OtakuMaster" class="w-full bg-surface-container px-3 py-2.5 rounded-xl text-xs text-on-surface placeholder:text-outline border border-white/10 focus:outline-none focus:border-primary"/>
+                </div>
+              ` : ''}
+
+              <div>
+                <label class="block text-[11px] font-bold text-outline uppercase mb-1" for="auth-email">Correo electrónico</label>
+                <input id="auth-email" type="email" required placeholder="tu@correo.com" class="w-full bg-surface-container px-3 py-2.5 rounded-xl text-xs text-on-surface placeholder:text-outline border border-white/10 focus:outline-none focus:border-primary"/>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold text-outline uppercase mb-1" for="auth-password">Contraseña</label>
+                <div class="relative">
+                  <input id="auth-password" type="${this.showPassword ? 'text' : 'password'}" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full bg-surface-container pl-3 pr-10 py-2.5 rounded-xl text-xs text-on-surface placeholder:text-outline border border-white/10 focus:outline-none focus:border-primary"/>
+                  <button id="btn-toggle-pw" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface p-1">
+                    <span class="material-symbols-outlined text-[16px]">${this.showPassword ? 'visibility_off' : 'visibility'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="auth-feedback-box" class="hidden p-2.5 rounded-xl text-xs leading-relaxed border"></div>
+
+              <button id="btn-auth-submit" type="submit" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-on-primary text-xs font-bold shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 mt-1">
+                <span class="material-symbols-outlined text-[18px]">${isRegister ? 'person_add' : 'login'}</span>
+                <span>${isRegister ? 'Crear Mi Cuenta' : 'Entrar a Mi Biblioteca'}</span>
+              </button>
+            </form>
           </div>
 
-          <!-- Highlights -->
-          <div class="mt-8 flex flex-col gap-2.5 w-full text-left">
-            <div class="p-3 bg-surface-container rounded-xl flex items-center gap-3 border border-white/5">
-              <span class="material-symbols-outlined text-primary text-[22px]">database</span>
-              <div class="flex flex-col">
-                <span class="text-xs font-bold text-on-surface">Base de datos Supabase</span>
-                <span class="text-[11px] text-on-surface-variant">PostgreSQL gratuito con sincronización automática.</span>
-              </div>
-            </div>
-
-            <div class="p-3 bg-surface-container rounded-xl flex items-center gap-3 border border-white/5">
-              <span class="material-symbols-outlined text-secondary text-[22px]">send</span>
-              <div class="flex flex-col">
-                <span class="text-xs font-bold text-on-surface">Bot de Telegram</span>
-                <span class="text-[11px] text-on-surface-variant">Consulta y suma capítulos desde Telegram por chat.</span>
-              </div>
-            </div>
-
-            <div class="p-3 bg-surface-container rounded-xl flex items-center gap-3 border border-white/5">
-              <span class="material-symbols-outlined text-tertiary text-[22px]">devices</span>
-              <div class="flex flex-col">
-                <span class="text-xs font-bold text-on-surface">Despliegue Vercel Gratis</span>
-                <span class="text-[11px] text-on-surface-variant">Dominio *.vercel.app sin pagar un solo euro.</span>
-              </div>
-            </div>
-          </div>
+          <!-- Modo Local (Opcional sin cuenta) -->
+          <button id="btn-guest-mode" type="button" class="mt-4 py-2 px-4 text-on-surface-variant hover:text-secondary text-xs font-semibold transition-colors flex items-center gap-1 group">
+            <span>Entrar sin cuenta (solo guardado en este dispositivo)</span>
+            <span class="material-symbols-outlined text-[16px] transition-transform group-hover:translate-x-0.5">arrow_forward</span>
+          </button>
 
         </div>
       `;
 
-      container.querySelector('#btn-login-google-action')?.addEventListener('click', () => {
-        window.AniVault.ui.showToast('Sesión iniciada con éxito ✨', 'success');
+      this.bindEvents(container);
+    },
+
+    bindEvents(container) {
+      const supabase = window.AniVault.supabaseService;
+      const store = window.AniVault.store;
+
+      const feedbackBox = container.querySelector('#auth-feedback-box');
+      const showFeedback = (msg, isSuccess = false) => {
+        if (!feedbackBox) return;
+        feedbackBox.textContent = msg;
+        feedbackBox.className = `p-2.5 rounded-xl text-xs leading-relaxed border ${
+          isSuccess
+            ? 'bg-tertiary-container/20 text-tertiary border-tertiary/30'
+            : 'bg-error-container/25 text-error border-error/30'
+        }`;
+        feedbackBox.classList.remove('hidden');
+      };
+
+      container.querySelector('#tab-auth-login')?.addEventListener('click', () => {
+        this.mode = 'login';
+        this.render(container);
+      });
+
+      container.querySelector('#tab-auth-register')?.addEventListener('click', () => {
+        this.mode = 'register';
+        this.render(container);
+      });
+
+      container.querySelector('#btn-toggle-pw')?.addEventListener('click', () => {
+        this.showPassword = !this.showPassword;
+        const pwInput = container.querySelector('#auth-password');
+        const icon = container.querySelector('#btn-toggle-pw .material-symbols-outlined');
+        if (pwInput) pwInput.type = this.showPassword ? 'text' : 'password';
+        if (icon) icon.textContent = this.showPassword ? 'visibility_off' : 'visibility';
+      });
+
+      // Google OAuth
+      container.querySelector('#btn-login-google-action')?.addEventListener('click', async () => {
+        const btn = container.querySelector('#btn-login-google-action');
+        if (btn) btn.disabled = true;
+        const res = await supabase.signInWithGoogle();
+        if (btn) btn.disabled = false;
+        if (!res.success) {
+          showFeedback(res.message || 'No se pudo iniciar sesión con Google.');
+        }
+      });
+
+      // Email / Password Form
+      container.querySelector('#auth-email-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = (container.querySelector('#auth-email')?.value || '').trim();
+        const password = container.querySelector('#auth-password')?.value || '';
+        const username = (container.querySelector('#auth-username')?.value || '').trim();
+        const submitBtn = container.querySelector('#btn-auth-submit');
+
+        if (!email || password.length < 6) {
+          showFeedback('Introduce un correo válido y una contraseña de al menos 6 caracteres.');
+          return;
+        }
+
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<span class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span> Procesando...';
+        }
+
+        let res;
+        if (this.mode === 'register') {
+          res = await supabase.signUpWithEmail(email, password, username);
+        } else {
+          res = await supabase.signInWithEmail(email, password);
+        }
+
+        if (res.success) {
+          if (res.needsEmailConfirmation) {
+            showFeedback(res.message, true);
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]">person_add</span><span>Crear Mi Cuenta</span>';
+            }
+          } else {
+            await store.setAuthUser(res.user || supabase.getCurrentUser());
+            window.AniVault.ui.showToast('¡Sesión iniciada correctamente! ✨', 'success');
+            window.location.hash = '#/biblioteca';
+          }
+        } else {
+          showFeedback(res.message || 'No se pudo completar el acceso.');
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = this.mode === 'register'
+              ? '<span class="material-symbols-outlined text-[18px]">person_add</span><span>Crear Mi Cuenta</span>'
+              : '<span class="material-symbols-outlined text-[18px]">login</span><span>Entrar a Mi Biblioteca</span>';
+          }
+        }
+      });
+
+      // Modo Local Invitado
+      container.querySelector('#btn-guest-mode')?.addEventListener('click', async () => {
+        localStorage.setItem('anivault_guest_mode', '1');
+        await store.setAuthUser(null);
+        window.AniVault.ui.showToast('Modo local activado (sin sincronización en la nube)', 'info');
         window.location.hash = '#/biblioteca';
       });
     }

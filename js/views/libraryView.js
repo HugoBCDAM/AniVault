@@ -27,7 +27,7 @@ window.AniVault.views = window.AniVault.views || {};
       });
 
       const supabase = window.AniVault.supabaseService;
-      const isCloudConnected = supabase && supabase.isConfigured();
+      const isCloudConnected = supabase && supabase.isAuthenticated();
       const lastSyncTime = (supabase && supabase.getLastSync()) || store.getUser().lastSync;
       const formattedSync = lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'reciente';
 

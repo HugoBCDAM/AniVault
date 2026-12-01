@@ -11,8 +11,8 @@ window.AniVault.views = window.AniVault.views || {};
       const store = window.AniVault.store;
       const supabase = window.AniVault.supabaseService;
       const user = store.getUser();
-      const creds = supabase ? supabase.getCredentials() : { url: '', key: '' };
-      const isSupabaseConfigured = supabase && supabase.isConfigured();
+      const isAuthenticated = supabase && supabase.isAuthenticated();
+      const authProfile = isAuthenticated ? supabase.getAuthUserProfile() : null;
       const lastSync = (supabase && supabase.getLastSync()) || user.lastSync;
       const formattedDate = lastSync ? new Date(lastSync).toLocaleString() : 'Pendiente';
 
@@ -59,71 +59,70 @@ window.AniVault.views = window.AniVault.views || {};
               <div class="w-full rounded-xl bg-surface-container/70 p-3 flex items-center justify-between border border-white/5 shadow-inner">
                 <div class="flex items-center gap-2.5 min-w-0">
                   <div class="w-9 h-9 rounded-xl bg-surface-container-highest flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-[20px] ${isSupabaseConfigured ? 'text-tertiary' : 'text-outline'}">database</span>
+                    <span class="material-symbols-outlined text-[20px] ${isAuthenticated ? 'text-tertiary' : 'text-outline'}">database</span>
                   </div>
                   <div class="flex flex-col text-left min-w-0">
-                    <span class="text-xs font-bold text-on-surface truncate">${isSupabaseConfigured ? 'Supabase PostgreSQL Cloud' : 'Almacenamiento Local (Offline)'}</span>
+                    <span class="text-xs font-bold text-on-surface truncate">${isAuthenticated ? (authProfile?.email || 'Cuenta sincronizada en la nube') : 'Modo Local (Sin cuenta iniciada)'}</span>
                     <span class="text-[11px] text-on-surface-variant truncate">Último sync: ${formattedDate}</span>
                   </div>
                 </div>
-                <div class="flex items-center gap-1 px-2.5 py-1 rounded-full ${isSupabaseConfigured ? 'bg-tertiary-container/30 text-tertiary' : 'bg-surface-container-high text-outline'} text-xs font-bold shrink-0">
-                  <span class="material-symbols-outlined text-[13px] ${isSupabaseConfigured ? 'animate-pulse' : ''}">check_circle</span>
-                  <span>${isSupabaseConfigured ? 'Activo' : 'Local'}</span>
+                <div class="flex items-center gap-1 px-2.5 py-1 rounded-full ${isAuthenticated ? 'bg-tertiary-container/30 text-tertiary' : 'bg-surface-container-high text-outline'} text-xs font-bold shrink-0">
+                  <span class="material-symbols-outlined text-[13px] ${isAuthenticated ? 'animate-pulse' : ''}">check_circle</span>
+                  <span>${isAuthenticated ? 'Nube' : 'Local'}</span>
                 </div>
               </div>
 
             </div>
           </div>
 
-          <!-- Supabase Configuration Section (Zero-Cost Database) -->
+          <!-- Account & Private Cloud Sync Section -->
           <div class="bg-surface-container-low rounded-2xl p-4 border border-white/5 shadow-md flex flex-col gap-3">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
                 <div class="w-7 h-7 rounded-lg bg-tertiary/20 text-tertiary flex items-center justify-center">
-                  <span class="material-symbols-outlined text-[18px]">cloud_sync</span>
+                  <span class="material-symbols-outlined text-[18px]">manage_accounts</span>
                 </div>
-                <h3 class="font-display font-bold text-sm text-on-surface">Base de Datos Supabase (Gratis)</h3>
+                <h3 class="font-display font-bold text-sm text-on-surface">Cuenta y Biblioteca Privada</h3>
               </div>
-              <span class="text-[10px] font-mono font-bold text-tertiary bg-tertiary-container/20 px-2 py-0.5 rounded-full">Cloud PostgreSQL</span>
+              <span class="text-[10px] font-mono font-bold ${isAuthenticated ? 'text-tertiary bg-tertiary-container/20' : 'text-secondary bg-secondary-container/20'} px-2 py-0.5 rounded-full">
+                ${isAuthenticated ? (authProfile?.provider === 'google' ? 'Google Auth' : 'Cuenta Email') : 'Sin sesión'}
+              </span>
             </div>
 
-            <p class="text-xs text-on-surface-variant leading-relaxed">
-              Conecta tu proyecto gratuito de Supabase para tener tu biblioteca 100% online y sincronizada entre tu ordenador, tu móvil y tu bot de Telegram.
-            </p>
+            ${isAuthenticated ? `
+              <p class="text-xs text-on-surface-variant leading-relaxed">
+                Sesión iniciada como <strong class="text-on-surface">${authProfile?.email || user.username}</strong>. Tu catálogo es privado y solo tú puedes verlo o modificarlo desde cualquiera de tus dispositivos.
+              </p>
 
-            <div class="flex flex-col gap-2.5">
-              <div>
-                <label class="block text-[11px] font-bold text-outline uppercase mb-1" for="profile-supabase-url">SUPABASE URL</label>
-                <input id="profile-supabase-url" value="${creds.url}" placeholder="https://tu-proyecto.supabase.co" class="w-full bg-surface-container px-3 py-2 rounded-xl text-xs font-mono text-on-surface placeholder:text-outline border border-white/5 focus:outline-none focus:bg-surface-container-high"/>
-              </div>
+              <div class="flex flex-col gap-2">
+                <div class="grid grid-cols-2 gap-2">
+                  <button id="btn-test-supabase-conn" class="py-2 px-3 rounded-xl bg-surface-container-high hover:bg-surface-bright text-on-surface text-xs font-semibold transition-all flex items-center justify-center gap-1 border border-white/5">
+                    <span class="material-symbols-outlined text-[16px]">bolt</span> Comprobar Nube
+                  </button>
+                  <button id="btn-logout-account" class="py-2 px-3 rounded-xl bg-error-container/20 hover:bg-error-container/35 text-error text-xs font-bold transition-all flex items-center justify-center gap-1 border border-error/20">
+                    <span class="material-symbols-outlined text-[16px]">logout</span> Cerrar Sesión
+                  </button>
+                </div>
 
-              <div>
-                <label class="block text-[11px] font-bold text-outline uppercase mb-1" for="profile-supabase-key">SUPABASE ANON / PUBLIC KEY</label>
-                <input id="profile-supabase-key" type="password" value="${creds.key}" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full bg-surface-container px-3 py-2 rounded-xl text-xs font-mono text-on-surface placeholder:text-outline border border-white/5 focus:outline-none focus:bg-surface-container-high"/>
-                <span class="text-[10px] text-on-surface-variant/80 mt-1 block">
-                  Copia la clave <strong class="text-secondary font-mono">anon / public</strong> (empieza por <code>eyJ...</code> o <code>sb_publishable_</code>). <strong>No uses</strong> la <code>sb_secret_...</code> en el navegador.
-                </span>
-              </div>
-
-              <div class="flex items-center gap-2 mt-1">
-                <button id="btn-save-supabase-creds" class="flex-1 py-2 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md">
-                  <span class="material-symbols-outlined text-[16px]">save</span> Guardar Credenciales
+                <button id="btn-sync-all-action" class="w-full py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-secondary text-xs font-bold transition-all flex items-center justify-center gap-1.5 border border-secondary/20 shadow-sm">
+                  <span class="material-symbols-outlined text-[16px]">cloud_upload</span>
+                  <span>Subir mi catálogo local a Supabase (sobreescribir nube)</span>
                 </button>
-                <button id="btn-test-supabase-conn" class="py-2 px-3 rounded-xl bg-surface-container-high hover:bg-surface-bright text-on-surface text-xs font-semibold transition-all flex items-center justify-center gap-1 border border-white/5">
-                  <span class="material-symbols-outlined text-[16px]">bolt</span> Probar
+
+                <button id="btn-pull-cloud-action" class="w-full py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-tertiary text-xs font-bold transition-all flex items-center justify-center gap-1.5 border border-tertiary/20 shadow-sm">
+                  <span class="material-symbols-outlined text-[16px]">cloud_download</span>
+                  <span>Descargar nube a este dispositivo (actualizar local)</span>
                 </button>
               </div>
-
-              <button id="btn-sync-all-action" class="w-full py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-secondary text-xs font-bold transition-all flex items-center justify-center gap-1.5 border border-secondary/20 shadow-sm">
-                <span class="material-symbols-outlined text-[16px]">cloud_upload</span>
-                <span>Subir mi catálogo local a Supabase (sobreescribir nube)</span>
+            ` : `
+              <p class="text-xs text-on-surface-variant leading-relaxed">
+                Estás usando AniVault en modo local. Inicia sesión o crea una cuenta gratuita con Google o tu correo para guardar tu propia biblioteca privada en la nube y usarla en PC y móvil.
+              </p>
+              <button id="btn-go-login-account" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-primary to-primary-container text-on-primary text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-2 shadow-md">
+                <span class="material-symbols-outlined text-[18px]">login</span>
+                <span>Iniciar Sesión / Crear Cuenta</span>
               </button>
-
-              <button id="btn-pull-cloud-action" class="w-full py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-tertiary text-xs font-bold transition-all flex items-center justify-center gap-1.5 border border-tertiary/20 shadow-sm">
-                <span class="material-symbols-outlined text-[16px]">cloud_download</span>
-                <span>Descargar nube a este dispositivo (actualizar local)</span>
-              </button>
-            </div>
+            `}
           </div>
 
           <!-- Telegram Bot Section -->
@@ -269,15 +268,24 @@ window.AniVault.views = window.AniVault.views || {};
         };
       }
 
-      // Guardar credenciales Supabase
-      const saveSupabaseBtn = container.querySelector('#btn-save-supabase-creds');
-      if (saveSupabaseBtn && supabase) {
-        saveSupabaseBtn.onclick = () => {
-          const url = (container.querySelector('#profile-supabase-url')?.value || '').trim();
-          const key = (container.querySelector('#profile-supabase-key')?.value || '').trim();
-          supabase.saveCredentials(url, key);
-          window.AniVault.ui.showToast('Credenciales de Supabase guardadas', 'success');
-          this.render(container);
+      // Ir a iniciar sesión / registrarse
+      const goLoginBtn = container.querySelector('#btn-go-login-account');
+      if (goLoginBtn) {
+        goLoginBtn.onclick = () => {
+          localStorage.removeItem('anivault_guest_mode');
+          window.location.hash = '#/login';
+        };
+      }
+
+      // Cerrar sesión
+      const logoutBtn = container.querySelector('#btn-logout-account');
+      if (logoutBtn && supabase) {
+        logoutBtn.onclick = async () => {
+          await supabase.signOut();
+          localStorage.removeItem('anivault_guest_mode');
+          await store.setAuthUser(null);
+          window.AniVault.ui.showToast('Sesión cerrada', 'info');
+          window.location.hash = '#/login';
         };
       }
 
@@ -285,17 +293,11 @@ window.AniVault.views = window.AniVault.views || {};
       const testSupabaseBtn = container.querySelector('#btn-test-supabase-conn');
       if (testSupabaseBtn && supabase) {
         testSupabaseBtn.onclick = async () => {
-          const url = (container.querySelector('#profile-supabase-url')?.value || '').trim();
-          const key = (container.querySelector('#profile-supabase-key')?.value || '').trim();
-          if (url && key) {
-            supabase.saveCredentials(url, key);
-          }
-
           testSupabaseBtn.disabled = true;
           testSupabaseBtn.innerHTML = '<span class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span> Probando...';
           const res = await supabase.testConnection();
           testSupabaseBtn.disabled = false;
-          testSupabaseBtn.innerHTML = '<span class="material-symbols-outlined text-[16px]">bolt</span> Probar';
+          testSupabaseBtn.innerHTML = '<span class="material-symbols-outlined text-[16px]">bolt</span> Comprobar Nube';
           window.AniVault.ui.showModal({
             title: res.success ? '¡Conexión Exitosa con Supabase!' : 'Fallo de Conexión',
             message: res.message,

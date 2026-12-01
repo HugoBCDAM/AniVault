@@ -6,28 +6,44 @@
 window.AniVault = window.AniVault || {};
 
 (function () {
-  const STORAGE_KEY_ANIMES = 'anivault_library_data_v3';
-  const STORAGE_KEY_USER = 'anivault_user_data_v3';
+  const STORAGE_KEY_ANIMES_PREFIX = 'anivault_library_v4_';
+  const STORAGE_KEY_USER_PREFIX = 'anivault_user_v4_';
 
   class Store {
     constructor() {
       this.animes = [];
       this.user = {};
+      this.activeUserId = 'guest';
       this.listeners = new Set();
       this.init();
     }
 
+    getKeys() {
+      const uid = this.activeUserId || 'guest';
+      return {
+        animesKey: STORAGE_KEY_ANIMES_PREFIX + uid,
+        userKey: STORAGE_KEY_USER_PREFIX + uid
+      };
+    }
+
     init() {
-      // Limpiar versiones antiguas con datos de prueba si existieran
+      // Limpiar versiones antiguas compartidas/sin aislar
       localStorage.removeItem('anivault_library_data_v2');
       localStorage.removeItem('anivault_user_data_v2');
       localStorage.removeItem('anivault_library_data');
       localStorage.removeItem('anivault_user_data');
+      localStorage.removeItem('anivault_library_data_v3');
+      localStorage.removeItem('anivault_user_data_v3');
 
+      this.loadForNamespace('guest');
+    }
+
+    loadForNamespace(uid, profileHint = null) {
+      this.activeUserId = uid || 'guest';
+      const { animesKey, userKey } = this.getKeys();
       const seed = window.AniVault.seedData || { SEED_ANIMES: [], DEFAULT_USER: {} };
 
-      // 1. Cargar animes locales (por defecto vacío)
-      const localAnimes = localStorage.getItem(STORAGE_KEY_ANIMES);
+      const localAnimes = localStorage.getItem(animesKey);
       if (localAnimes) {
         try {
           this.animes = JSON.parse(localAnimes);
@@ -36,32 +52,54 @@ window.AniVault = window.AniVault || {};
         }
       } else {
         this.animes = [];
-        this.saveLocal();
       }
 
-      // 2. Cargar usuario local (por defecto limpio)
-      const localUser = localStorage.getItem(STORAGE_KEY_USER);
+      const localUser = localStorage.getItem(userKey);
+      let parsedUser = {};
       if (localUser) {
         try {
-          this.user = { ...(seed.DEFAULT_USER || {}), ...JSON.parse(localUser) };
+          parsedUser = JSON.parse(localUser);
         } catch (e) {
-          this.user = { ...(seed.DEFAULT_USER || {}) };
+          parsedUser = {};
         }
-      } else {
-        this.user = { ...(seed.DEFAULT_USER || {}) };
-        this.saveLocal();
       }
 
-      // 3. Sincronizar en segundo plano si Supabase está activo
+      this.user = {
+        ...(seed.DEFAULT_USER || {}),
+        ...parsedUser
+      };
+
+      if (profileHint) {
+        if (profileHint.username && (!parsedUser.username || parsedUser.username === 'Mi Perfil AniVault')) {
+          this.user.username = profileHint.username;
+        }
+        if (profileHint.avatarUrl && !parsedUser.avatarUrl) {
+          this.user.avatarUrl = profileHint.avatarUrl;
+        }
+        if (profileHint.email) {
+          this.user.email = profileHint.email;
+        }
+      }
+
+      this.saveLocal();
+    }
+
+    async setAuthUser(authUser) {
       const supabase = window.AniVault.supabaseService;
-      if (supabase && supabase.isConfigured()) {
-        this.syncWithSupabaseBackground();
+      if (authUser && authUser.id) {
+        localStorage.removeItem('anivault_guest_mode');
+        const hint = supabase ? supabase.getAuthUserProfile() : null;
+        this.loadForNamespace(authUser.id, hint);
+        await this.syncWithSupabaseBackground();
+      } else {
+        this.loadForNamespace('guest');
       }
     }
 
     saveLocal() {
-      localStorage.setItem(STORAGE_KEY_ANIMES, JSON.stringify(this.animes));
-      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(this.user));
+      const { animesKey, userKey } = this.getKeys();
+      localStorage.setItem(animesKey, JSON.stringify(this.animes));
+      localStorage.setItem(userKey, JSON.stringify(this.user));
       this.notify();
     }
 
@@ -78,7 +116,7 @@ window.AniVault = window.AniVault || {};
 
     async syncWithSupabaseBackground() {
       const supabase = window.AniVault.supabaseService;
-      if (!supabase || !supabase.isConfigured()) return;
+      if (!supabase || !supabase.isAuthenticated()) return;
       try {
         const cloudAnimes = await supabase.fetchAllAnimes();
         // Siempre reemplazar con la versión de la nube, aunque esté vacía.
@@ -98,7 +136,7 @@ window.AniVault = window.AniVault || {};
     // Descarga la nube y reemplaza el estado local — para "Sincronizar desde la nube"
     async pullFromCloud() {
       const supabase = window.AniVault.supabaseService;
-      if (!supabase || !supabase.isConfigured()) {
+      if (!supabase || !supabase.isAuthenticated()) {
         return { success: false, simulated: true };
       }
       try {
@@ -207,7 +245,7 @@ window.AniVault = window.AniVault || {};
       this.saveLocal();
 
       const supabase = window.AniVault.supabaseService;
-      if (supabase && supabase.isConfigured()) {
+      if (supabase && supabase.isAuthenticated()) {
         supabase.upsertAnime(newAnime);
       }
 
@@ -228,7 +266,7 @@ window.AniVault = window.AniVault || {};
       this.saveLocal();
 
       const supabase = window.AniVault.supabaseService;
-      if (supabase && supabase.isConfigured()) {
+      if (supabase && supabase.isAuthenticated()) {
         supabase.upsertAnime(updated);
       }
 
@@ -240,7 +278,7 @@ window.AniVault = window.AniVault || {};
       this.saveLocal();
 
       const supabase = window.AniVault.supabaseService;
-      if (supabase && supabase.isConfigured()) {
+      if (supabase && supabase.isAuthenticated()) {
         await supabase.deleteAnime(id);
       }
     }
@@ -395,14 +433,14 @@ window.AniVault = window.AniVault || {};
       return this.user;
     }
 
-    clearAll() {
+    async clearAll() {
       const seed = window.AniVault.seedData || { DEFAULT_USER: {} };
       this.animes = [];
-      this.user = { ...(seed.DEFAULT_USER || {}) };
+      this.user = { ...(seed.DEFAULT_USER || {}), email: this.user.email };
       this.saveLocal();
       const supabase = window.AniVault.supabaseService;
-      if (supabase && supabase.isConfigured()) {
-        supabase.syncAll(this.animes);
+      if (supabase && supabase.isAuthenticated()) {
+        await supabase.deleteAllForUser();
       }
     }
 
@@ -435,7 +473,7 @@ window.AniVault = window.AniVault || {};
           }
           this.saveLocal();
           const supabase = window.AniVault.supabaseService;
-          if (supabase && supabase.isConfigured()) {
+          if (supabase && supabase.isAuthenticated()) {
             supabase.syncAll(this.animes);
           }
           return { success: true, count: this.animes.length };
@@ -450,7 +488,7 @@ window.AniVault = window.AniVault || {};
     // en cualquier dispositivo traiga el estado real de Supabase, incluyendo borrados.
     async triggerSync() {
       const supabase = window.AniVault.supabaseService;
-      if (supabase && supabase.isConfigured()) {
+      if (supabase && supabase.isAuthenticated()) {
         return await this.pullFromCloud();
       } else {
         await new Promise(r => setTimeout(r, 600));
@@ -463,8 +501,8 @@ window.AniVault = window.AniVault || {};
     // uploadToCloud: sube el catálogo local a Supabase (usado en Perfil → "Subir catálogo")
     async uploadToCloud() {
       const supabase = window.AniVault.supabaseService;
-      if (!supabase || !supabase.isConfigured()) {
-        return { success: false, message: 'Supabase no configurado.' };
+      if (!supabase || !supabase.isAuthenticated()) {
+        return { success: false, message: 'Inicia sesión para subir tu biblioteca a la nube.' };
       }
       return await supabase.syncAll(this.animes);
     }
